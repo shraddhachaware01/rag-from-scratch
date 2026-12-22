@@ -1,0 +1,22 @@
+[
+  {
+    "question": "What is a closure?",
+    "expected_source": "javascript-notes.md"
+  },
+  {
+    "question": "What states can a Promise be in?",
+    "expected_source": "javascript-notes.md"
+  },
+  {
+    "question": "How does the event loop order microtasks and timers?",
+    "expected_source": "javascript-notes.md"
+  },
+  {
+    "question": "What is the temporal dead zone?",
+    "expected_source": "javascript-notes.md"
+  },
+  {
+    "question": "What is the capital of France?",
+    "expected_source": null
+  }
+]
