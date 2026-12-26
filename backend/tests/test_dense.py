@@ -110,8 +110,8 @@ class TestCompareRetrievers(unittest.TestCase):
         self.assertEqual(len(results), 2)
         for result in results:
             summary = result["summary"]
-            self.assertEqual(summary["questions"], 30)
-            self.assertEqual(summary["answerable"] + summary["unanswerable"], 30)
+            self.assertEqual(summary["questions"], 60)
+            self.assertEqual(summary["answerable"] + summary["unanswerable"], 60)
             for key in ("pass_rate", "source_accuracy", "refusal_accuracy"):
                 self.assertGreaterEqual(summary[key], 0.0)
                 self.assertLessEqual(summary[key], 1.0)
