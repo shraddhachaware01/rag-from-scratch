@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend-tests-and-evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run backend tests
+        working-directory: backend
+        run: python -m unittest discover -s tests -v
+
+      # The eval scripts print measured numbers; they fail CI only if
+      # they crash. The unit tests above are the pass/fail gate.
+      - name: Run evals (30-question set)
+        run: python evals/run_evals.py
+
+      - name: Compare retrievers (TF-IDF vs hashed dense, offline)
+        run: python evals/compare_retrievers.py
