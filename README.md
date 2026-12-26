@@ -1,6 +1,6 @@
 # RAG from Scratch
 
-A retrieval-augmented generation (RAG) system built from scratch — no LangChain, no vector-database magic. Chunking, TF-IDF embeddings, cosine-similarity retrieval, and grounded answering are implemented by hand so every step can be explained in an interview. A dense-vector retriever is implemented alongside TF-IDF and benchmarked against it on a fixed 30-question eval set (see "Retriever comparison" below — TF-IDF currently wins, and the README says why).
+A retrieval-augmented generation (RAG) system built from scratch — no LangChain, no vector-database magic. Chunking, TF-IDF embeddings, cosine-similarity retrieval, and grounded answering are implemented by hand so every step can be explained in an interview. A dense-vector retriever is implemented alongside TF-IDF and benchmarked against it on a fixed 60-question eval set (see "Retriever comparison" below — TF-IDF currently wins, and the README says why). The eval set was deliberately made harder on 2026-12-26 (more and longer documents, paraphrased questions, topical near-miss questions that must be refused), and the score dropped from a perfect 30/30 to 42/60; the Evals section explains what that exposed.
 
 **Stack:** Python · FastAPI · React.js · Vite
 
@@ -58,15 +58,23 @@ The image (`backend/Dockerfile`, Python 3.12 slim, non-root user, healthcheck on
 cd backend && python3 -m unittest discover -s tests -v
 ```
 
-18 tests covering chunking, answering/refusal, the eval scorer, the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus both eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
+19 tests covering chunking, answering/refusal, the eval scorer, the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus both eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
 
 ## Evals
 
-`evals/questions.json` holds 30 questions over the three sample documents in
-`data/sample/` (JavaScript, Python, and RAG notes): 24 answerable questions
-with an expected source document and expected answer keywords, plus 6
-unanswerable questions the engine must refuse. `evals/run_evals.py` scores
-source accuracy, keyword coverage, and refusal accuracy separately:
+`evals/questions.json` holds 60 questions over the six sample documents in
+`data/sample/` (JavaScript, Python, RAG, databases, Git, and HTTP/APIs
+notes; about 3,576 words, 27 chunks at chunk size 180 / overlap 40). The
+48 answerable questions (8 per document) are deliberately worded
+differently from the documents: 24 "paraphrase" questions use synonyms
+instead of the document's phrasing, and 24 "scenario" questions describe
+an applied situation instead of asking for a definition. The 12
+unanswerable questions split into 6 off-topic questions and 6 "near-miss"
+questions that are topical but ask about something the documents do not
+cover (TypeScript generics, Django migrations, database sharding, and so
+on), which the engine must refuse. `evals/run_evals.py` scores source
+accuracy, keyword coverage, and refusal accuracy separately, breaks the
+result down by question kind, and sweeps the refusal threshold:
 
 ```bash
 python3 evals/run_evals.py
@@ -76,22 +84,59 @@ Measured on 2026-12-26 (chunk size 180, overlap 40, refusal threshold 0.08):
 
 | Metric | Result |
 | --- | --- |
-| Questions passed | 30 / 30 |
-| Top-source accuracy (24 answerable) | 24 / 24 (1.000) |
-| Mean keyword coverage | 0.979 |
-| Refusal accuracy (6 unanswerable) | 6 / 6 (1.000) |
+| Questions passed | 42 / 60 |
+| Top-source accuracy (48 answerable) | 43 / 48 (0.896) |
+| Mean keyword coverage | 0.844 |
+| Refusal accuracy (12 unanswerable) | 2 / 12 (0.167) |
+| Paraphrase questions | 21 / 24 |
+| Scenario questions | 19 / 24 |
+| Off-topic questions refused | 1 / 6 |
+| Near-miss questions refused | 1 / 6 |
 
-Honest limits: the corpus is only three short documents and the questions
-were written from those documents, so a perfect score here mainly proves the
-pipeline is wired correctly — it is not evidence the system handles unseen
-documents well. One near-miss is worth noting: "What is a closure?" scored
-0.0802, barely above the 0.08 refusal threshold, so small corpus changes
-could flip it to a refusal. Growing this set toward 50 questions, including
-harder paraphrases, is the next eval step.
+This is worse than the previous set (30 questions over three short
+documents, 30/30, refusal 6/6), and that is the point: the old perfect
+score mainly proved the pipeline was wired correctly. The harder set
+exposes two real weaknesses.
+
+**Refusal does not scale with the corpus.** 10 of the 12 unanswerable
+questions were answered instead of refused. Every off-topic failure
+matched exactly one word in some chunk — "city" (capital of France →
+the databases note about a customer's city), "long" (how long to bake a
+cake → a Cache-Control sentence), "most", "will", "common" — and that
+single match scored 0.080–0.121, above the 0.08 threshold. With more
+chunks, IDF weights grow and there are more chances for a stray word to
+match somewhere, so a threshold calibrated on three short documents is
+far too low for six longer ones. The threshold sweep in
+`evals/run_evals.py` shows the trade-off: at 0.13 the set scores 46/60
+with refusal accuracy 0.750, but top-source accuracy falls to 0.812
+because genuinely answerable questions start being refused, and picking
+0.13 because it wins on this same set would be overfitting. No single
+threshold separates the groups (lowest answerable top score 0.0926,
+highest unanswerable 0.1991). Candidate fixes, not yet implemented:
+require at least two distinct matched query terms (or a minimum fraction
+of the question's terms) before answering, widen the stopword list, and
+calibrate any new threshold on questions held out from the ones used to
+judge it.
+
+**Paraphrases sometimes retrieve the wrong document, or the right
+document but the wrong sentences.** 8 of 48 answerable questions failed:
+5 retrieved another document's chunk first (for example, a question
+about adding logging around a function retrieved the JavaScript notes,
+because "function" is frequent there), and 3 retrieved the right document
+but composed an answer missing the expected keywords (for example, the
+Promise-states question, where several sentences mention "Promise" and
+the extractive answerer picks by word overlap alone). This is the
+expected limit of keyword matching: TF-IDF cannot tell that "ground its
+reply in documents" means retrieval-augmented generation.
+
+Honest limits: the documents and questions were still written together,
+so this measures this engine on this corpus, not on unseen documents.
+The numbers are recorded as measured, including the refusal failure,
+rather than tuned until they look good.
 
 ## Retriever comparison: TF-IDF vs dense
 
-`evals/compare_retrievers.py` runs the same 30 questions through both retrievers with everything else held fixed — same documents, chunking (180/40), extractive answerer, refusal threshold (0.08), and scoring — so the retriever is the only variable:
+`evals/compare_retrievers.py` runs the same 60 questions through both retrievers with everything else held fixed — same documents, chunking (180/40), extractive answerer, refusal threshold (0.08), and scoring — so the retriever is the only variable:
 
 ```bash
 python3 evals/compare_retrievers.py
@@ -101,12 +146,25 @@ Measured on 2026-12-26:
 
 | Retriever | Passed | Top-source accuracy | Mean keyword coverage | Refusal accuracy | Min answerable top score | Max unanswerable top score |
 | --- | --- | --- | --- | --- | --- | --- |
-| TF-IDF (sparse) | 30 / 30 | 1.000 | 0.979 | 1.000 | 0.0802 | 0.0735 |
-| Hashed dense 512-d (not semantic) | 25 / 30 | 0.958 | 0.875 | 0.667 | 0.0484 | 0.1297 |
+| TF-IDF (sparse) | 42 / 60 | 0.896 | 0.844 | 0.167 | 0.0926 | 0.1991 |
+| Hashed dense 512-d (not semantic) | 39 / 60 | 0.875 | 0.792 | 0.000 | 0.0771 | 0.1981 |
 
-The hashed dense retriever **loses**, and the failure pattern is the interesting part. Its five failures: "What is a closure?" was refused (its top score, 0.0484, fell below the 0.08 threshold — a one-content-word question gets diluted across hundreds of character-gram features), two questions retrieved the right document but composed answers missing the expected keywords, and two unanswerable questions ("Who won the cricket world cup final?", "What are the symptoms of a common cold?") scored 0.105 and 0.1297 — above the threshold — because shared character fragments with unrelated chunks inflate similarity. The last two columns show the deeper problem: for TF-IDF the answerable and unanswerable score ranges barely separate (0.0802 vs 0.0735), while for hashed dense they overlap outright (0.0484 vs 0.1297), so **no refusal threshold** can separate the two groups for the dense retriever on this set. Two honest reasons: the hashed vectors have no IDF weighting, so common fragments count as much as rare informative words; and without training there is no semantics to rescue a question whose words differ from the document's.
+The hashed dense retriever still **loses**, though by less than on the old
+30-question set (25/30 vs 30/30 then; 39/60 vs 42/60 now). Both
+retrievers fail the same six answerable questions, which points at the
+shared parts — chunking and the extractive answerer — rather than either
+retriever. The dense retriever's clearest weakness is refusal: it refused
+none of the 12 unanswerable questions, because shared character fragments
+with unrelated chunks inflate similarity. TF-IDF is barely better on
+refusal at this threshold (2/12, see the Evals section), and for both
+retrievers the answerable and unanswerable score ranges now overlap
+outright, so **no refusal threshold** can separate the two groups for
+either retriever on this set. Two honest reasons the hashed vectors
+trail: they have no IDF weighting, so common fragments count as much as
+rare informative words; and without training there is no semantics to
+rescue a question whose words differ from the document's.
 
-So the conclusion is not "dense retrieval is worse" — it is "dense vectors without a trained embedding model are worse than TF-IDF here." The next step is a real semantic model (sentence-transformers locally, or the OpenAI path above once verified with a key) run through this same benchmark. Caveats: three short documents, six chunks, questions written from those documents, and a shared 0.08 threshold even though the two retrievers' score scales differ — the numbers compare these implementations on this set, nothing more.
+So the conclusion is not "dense retrieval is worse" — it is "dense vectors without a trained embedding model are worse than TF-IDF here." The next step is a real semantic model (sentence-transformers locally, or the OpenAI path above once verified with a key) run through this same benchmark. Caveats: six documents, 27 chunks, questions written alongside those documents, and a shared 0.08 threshold even though the two retrievers' score scales differ — the numbers compare these implementations on this set, nothing more.
 
 ## Roadmap
 
@@ -118,7 +176,8 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - [ ] Verify the backend Docker image build/run
 - [x] CI: backend tests + evals on push/PR (GitHub Actions)
 - [ ] LLM-generated answers grounded in retrieved chunks
-- [ ] Evals: 50-question test set with retrieval/answer scoring (30 done, see `evals/`)
+- [x] Evals: 60-question test set (paraphrase, scenario, off-topic, near-miss) with retrieval/answer/refusal scoring and a threshold sweep (see `evals/`)
+- [ ] Fix refusal at corpus scale: minimum matched-term/coverage rule plus a threshold calibrated on held-out questions (the 60-question set shows 2/12 refusals at 0.08)
 
 ## What I learned
 
@@ -126,4 +185,5 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - How IDF weighting makes rare, informative terms dominate retrieval
 - Why a refusal path matters more than a confident wrong answer
 - How to measure retrieval, answering, and refusal separately with a fixed question set instead of judging by impressions
-- That "dense" alone buys nothing: hashed n-gram vectors without IDF or training scored worse than TF-IDF (25/30 vs 30/30) and their answerable/unanswerable score ranges overlap, so no refusal threshold can fix them — the value of dense retrieval comes from the trained embedding model, not the vector shape
+- That a perfect eval score on a tiny corpus can hide a broken refusal path: growing from 3 documents/6 chunks to 6 documents/27 chunks and paraphrasing the questions dropped refusal accuracy from 6/6 to 2/12, because single stray word matches clear a threshold calibrated on the small corpus
+- That "dense" alone buys nothing: hashed n-gram vectors without IDF or training scored worse than TF-IDF (39/60 vs 42/60) and their answerable/unanswerable score ranges overlap, so no refusal threshold can fix them — the value of dense retrieval comes from the trained embedding model, not the vector shape
