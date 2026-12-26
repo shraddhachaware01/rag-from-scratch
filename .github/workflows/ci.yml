@@ -26,7 +26,7 @@ jobs:
 
       # The eval scripts print measured numbers; they fail CI only if
       # they crash. The unit tests above are the pass/fail gate.
-      - name: Run evals (30-question set)
+      - name: Run evals (60-question set)
         run: python evals/run_evals.py
 
       - name: Compare retrievers (TF-IDF vs hashed dense, offline)
