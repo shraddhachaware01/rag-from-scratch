@@ -1,1 +1,507 @@
-[{"expected_keywords":["closure","outer scope"],"expected_source":"javascript-notes.md","question":"What is a closure?"},{"expected_keywords":["pending","fulfilled","rejected"],"expected_source":"javascript-notes.md","question":"What states can a Promise be in?"},{"expected_keywords":["microtasks","macrotasks"],"expected_source":"javascript-notes.md","question":"How does the event loop order microtasks and timers?"},{"expected_keywords":["temporal dead zone","hoisted"],"expected_source":"javascript-notes.md","question":"What is the temporal dead zone?"},{"expected_keywords":["function scoped","block scoped"],"expected_source":"javascript-notes.md","question":"What is the difference between var and let scoping?"},{"expected_keywords":["const","mutated"],"expected_source":"javascript-notes.md","question":"Can a const object be mutated?"},{"expected_keywords":["arrow functions","inherit"],"expected_source":"javascript-notes.md","question":"How do arrow functions handle this binding?"},{"expected_keywords":["destructuring","extracts"],"expected_source":"javascript-notes.md","question":"What does destructuring do?"},{"expected_keywords":["strict equality","coercion"],"expected_source":"javascript-notes.md","question":"Why is triple equals preferred over double equals?"},{"expected_keywords":["callback","argument"],"expected_source":"javascript-notes.md","question":"What is a callback function?"},{"expected_keywords":["mutable","immutable"],"expected_source":"python-notes.md","question":"What is the difference between a list and a tuple in Python?"},{"expected_keywords":["hashable","keys"],"expected_source":"python-notes.md","question":"Why can a list not be a dictionary key?"},{"expected_keywords":["decorator","wrapped"],"expected_source":"python-notes.md","question":"What does a Python decorator do?"},{"expected_keywords":["generator","lazily"],"expected_source":"python-notes.md","question":"How does a generator save memory?"},{"expected_keywords":["global interpreter lock","one thread"],"expected_source":"python-notes.md","question":"What is the GIL in CPython?"},{"expected_keywords":["multiprocessing","separate processes"],"expected_source":"python-notes.md","question":"How does multiprocessing avoid the GIL?"},{"expected_keywords":["virtual environment","isolated"],"expected_source":"python-notes.md","question":"Why use a virtual environment?"},{"expected_keywords":["try","except"],"expected_source":"python-notes.md","question":"How are exceptions handled in Python?"},{"expected_keywords":["retrieving","grounded"],"expected_source":"rag-notes.md","question":"What is retrieval-augmented generation?"},{"expected_keywords":["overlapping","boundary"],"expected_source":"rag-notes.md","question":"Why do chunks overlap in RAG?"},{"expected_keywords":["rare","higher weight"],"expected_source":"rag-notes.md","question":"How does TF-IDF weight words?"},{"expected_keywords":["cosine similarity","angle"],"expected_source":"rag-notes.md","question":"What does cosine similarity compare?"},{"expected_keywords":["threshold","refuses"],"expected_source":"rag-notes.md","question":"What happens if a refusal threshold is too high?"},{"expected_keywords":["citations","verify"],"expected_source":"rag-notes.md","question":"Why are citations useful in RAG answers?"},{"expected_keywords":[],"expected_source":null,"question":"What is the capital of France?"},{"expected_keywords":[],"expected_source":null,"question":"How do I bake a chocolate cake?"},{"expected_keywords":[],"expected_source":null,"question":"Who won the cricket world cup final?"},{"expected_keywords":[],"expected_source":null,"question":"What is the weather forecast for tomorrow?"},{"expected_keywords":[],"expected_source":null,"question":"How much does a train ticket to Mumbai cost?"},{"expected_keywords":[],"expected_source":null,"question":"What are the symptoms of a common cold?"}]
+[
+  {
+    "question": "Why can an inner function still use variables from the function that created it, long after that outer call finished?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "closure",
+      "outer scope"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "A Promise I created has not settled yet, and it might still succeed or fail - what conditions can it be in?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "pending",
+      "fulfilled",
+      "rejected"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why do Promise callbacks run before a timer callback that was scheduled earlier?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "microtasks",
+      "macrotasks"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "I tried to read a let variable on the line before its declaration and got an error instead of undefined - what is that period called?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "temporal dead zone",
+      "hoisted"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Which declaration leaks out of an if block to the whole function, and which one stays inside the block?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "function scoped",
+      "block scoped"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "I declared an object with const and then changed one of its properties and it worked - why did const not stop me?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "cannot be reassigned",
+      "mutated"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "When I read a property that is not on my object itself, where does the engine look next?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "prototype",
+      "chain"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "My fetch call received a 404 response but the Promise did not reject - is that expected behaviour?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "network failure",
+      "response status"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Which Python sequence can I change after creating it, and which one is fixed once created?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "mutable",
+      "immutable"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "I tried to use a list as a dictionary key and Python refused - what property must dictionary keys have?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "hashable",
+      "keys"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "How can I add logging around a function without editing the function itself?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "decorator",
+      "wrapped"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "I need to process a huge sequence but cannot hold it all in memory - what Python feature produces items one by one?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "generator",
+      "yield"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why do extra threads not make my CPU-heavy Python program faster in CPython?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "global interpreter lock",
+      "one thread"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "How do I make sure a file gets closed even if my code crashes while reading it?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "with statement",
+      "cleanup"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why does my function remember items from the previous call when I use an empty list as a default argument?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "mutable default",
+      "shared"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "I keep checking whether values have already been seen in a big collection - what structure makes that check fast and keeps items unique?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "set",
+      "unique"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Instead of answering purely from memory, how does this kind of system ground its reply in documents?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "retrieving",
+      "grounded"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "An important idea sits exactly where one chunk ends and the next begins - how do we stop it being cut in half?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "overlapping",
+      "boundary"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why does a rare technical term influence matching more than a common word?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "rare",
+      "higher weight"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "My system keeps saying it does not know even though the answer is in the documents - what setting might be too strict?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "too high",
+      "refuses"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why combine exact keyword matching with embedding search instead of picking just one?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "hybrid search",
+      "dense"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "The right passage is retrieved but buried at position five - what second stage can push it to the top?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "reranking",
+      "candidate"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "How do I measure whether the correct chunk shows up anywhere in my top five results?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "recall at k",
+      "top k"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "I have millions of chunks and need to search only recent documents quickly - what storage and filtering help with that?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "vector database",
+      "metadata"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "What guarantees each row can be identified uniquely, and what links a row to a record in another table?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "primary key",
+      "foreign key"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "I want every customer listed even if they have never placed an order - which kind of join keeps them?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "left join",
+      "null"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why does adding an index make lookups faster but inserts slower?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "scanning the whole table",
+      "update each index"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "Transferring money must debit one account and credit another, or do neither - what guarantees that all-or-nothing behaviour?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "transaction",
+      "roll back"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why store a customer city once instead of copying it onto every order row?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "duplicated data",
+      "update anomalies"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "How can the database itself stop two accounts registering with the same email, even if my app code forgets to check?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "unique constraint",
+      "duplicate"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "When filtering grouped totals, why is WHERE the wrong clause and what should I use instead?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "having",
+      "after aggregation"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "We take nightly backups but have never tried restoring one - why is that risky?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "restored",
+      "recovery plan"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "How can I commit only some of my edits and leave the rest for a later commit?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "staging area",
+      "staged"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "I want to try a risky feature without disturbing the main line of work - what cheap pointer do I create?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "branch",
+      "pointer"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Both of us edited the same lines on different branches - why can Git not merge automatically?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "merge conflict",
+      "same lines"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "My teammate already pulled my branch - why is rebasing it now a bad idea?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "rewrites commit hashes",
+      "already pulled"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "How do I download incoming commits to inspect them without merging them yet?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "fetching",
+      "without merging"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "Before my branch is merged, I want teammates to review the diff and automated tests to pass - what hosted proposal is that?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "pull request",
+      "review"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "How do I stop build output and local env files from being tracked, and what must I do if an API key was already committed?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "gitignore",
+      "rotated"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "A bad commit is already on the shared main branch - how do I undo it without rewriting history?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "reverting",
+      "undoes"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why must every HTTP request carry its own authentication token instead of the server remembering me?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "stateless",
+      "token"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "Which HTTP method is safe to retry and cache because it should not change server state?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "safe to retry",
+      "cache"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "My API returned 404 and later 500 - which one is the client fault and which is the server fault?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "client made an error",
+      "server failed"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "Should my endpoint be getUser with an id parameter or users slash 42, and what style does the second follow?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "rest",
+      "resource"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "How does the receiver know whether my request body is JSON or something else?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "content-type",
+      "interpret the body"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "A logged-in user can see another user private data - is that an authentication or an authorization failure?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "authorization",
+      "allowed to do"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Why can offset pagination skip items when new records are inserted, and what alternative stays stable?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "cursor based pagination",
+      "stable"
+    ],
+    "kind": "paraphrase"
+  },
+  {
+    "question": "The API replied 429 with a Retry-After header - what happened and how should my client behave?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "429",
+      "back off"
+    ],
+    "kind": "scenario"
+  },
+  {
+    "question": "Which city is the capital of France?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "unanswerable"
+  },
+  {
+    "question": "How long should a chocolate cake bake in the oven?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "unanswerable"
+  },
+  {
+    "question": "Who won the most recent cricket world cup final?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "unanswerable"
+  },
+  {
+    "question": "Will it rain in Pune tomorrow afternoon?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "unanswerable"
+  },
+  {
+    "question": "How much does a train ticket to Mumbai cost today?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "unanswerable"
+  },
+  {
+    "question": "What are the usual symptoms of a common cold?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "unanswerable"
+  },
+  {
+    "question": "How do I write generic types in TypeScript for a JavaScript function?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "near_miss"
+  },
+  {
+    "question": "How do Django migrations alter a Python model table?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "near_miss"
+  },
+  {
+    "question": "How does fine-tuning update the weights of a language model used for RAG?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "near_miss"
+  },
+  {
+    "question": "How does database sharding split data across regions?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "near_miss"
+  },
+  {
+    "question": "What YAML syntax triggers a GitHub Actions workflow on push?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "near_miss"
+  },
+  {
+    "question": "How does the WebSocket protocol frame messages over HTTP?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "near_miss"
+  }
+]

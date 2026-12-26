@@ -1,4 +1,4 @@
-"""Benchmark: TF-IDF vs dense retrieval on the same 30-question eval set.
+"""Benchmark: TF-IDF vs dense retrieval on the same 60-question eval set.
 
 Everything except the retriever is held fixed -- same sample documents,
 same chunking (180/40), same extractive answerer, same refusal threshold
@@ -75,6 +75,7 @@ def benchmark(name: str, index, min_score: float,
         "failures": [row["question"] for row in report["rows"] if not row["passed"]],
         "min_answerable_top": round(min(answerable_tops), 4) if answerable_tops else None,
         "max_unanswerable_top": round(max(unanswerable_tops), 4) if unanswerable_tops else None,
+        "chunks": len(engine.chunks),
         "build_ms": round(build_seconds * 1000, 1),
         "mean_ask_ms": round(ask_seconds * 1000 / len(questions), 2) if questions else 0.0,
     }
@@ -124,7 +125,8 @@ def main() -> int:
         print(f"{result['name']}: threshold={result['min_score']} "
               f"build={result['build_ms']} ms, "
               f"mean ask={result['mean_ask_ms']} ms/question "
-              f"(timings are machine-dependent, corpus is 6 chunks)")
+              f"(timings are machine-dependent, corpus is "
+              f"{result['chunks']} chunks)")
         if result["failures"]:
             print("  failed questions:")
             for question in result["failures"]:
