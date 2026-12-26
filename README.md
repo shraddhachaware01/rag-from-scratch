@@ -40,7 +40,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, paste a document (try `data/sample/javascript-notes.md`), then ask: *“What is a closure?”*
+Open `http://localhost:5173`, paste a document (try `data/sample/javascript-notes.md`), then ask: *“What is a closure?”*
 
 ### Backend with Docker
 
