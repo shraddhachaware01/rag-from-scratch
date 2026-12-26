@@ -15,11 +15,16 @@ REFUSAL = "I don't know based on the documents provided."
 
 
 class RagEngine:
-    def __init__(self, chunk_size: int = 180, overlap: int = 40, min_score: float = 0.08) -> None:
+    def __init__(self, chunk_size: int = 180, overlap: int = 40, min_score: float = 0.08,
+                 index=None) -> None:
+        """``index`` is any retriever with ``fit(texts)``/``search(query, top_k)``
+        (TfidfIndex by default; see app.dense for dense alternatives).
+        ``min_score`` is the refusal threshold and must be chosen per
+        retriever, because score scales differ between retrievers."""
         self.chunk_size, self.overlap, self.min_score = chunk_size, overlap, min_score
         self.chunks: list[Chunk] = []
         self.documents: dict[str, str] = {}
-        self.index = TfidfIndex()
+        self.index = index if index is not None else TfidfIndex()
 
     def add_document(self, title: str, text: str) -> str:
         doc_id = uuid.uuid4().hex[:8]
