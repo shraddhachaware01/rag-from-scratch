@@ -6,6 +6,12 @@ same chunking (180/40), same extractive answerer, same refusal threshold
 how chunks are represented and matched:
 
 - TF-IDF: sparse word vectors with IDF weighting (``app.embeddings``).
+- BM25: classic keyword ranking with term-frequency saturation and
+  document-length normalisation (``app.bm25``). Its scores are unbounded,
+  so the 0.08 cosine threshold does not apply; the row below uses a
+  diagnostic threshold from a sweep on this same set, which is labelled
+  as such because choosing it here and judging it here would overfit.
+  The threshold-free comparison is top-source accuracy.
 - Hashed dense: fixed 512-dim dense vectors from signed hashing of word
   unigrams/bigrams and character 3-5-grams (``app.dense``). This is NOT
   a semantic embedding model; it is an offline, deterministic stand-in
@@ -35,12 +41,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT / "evals"))
 
+from app.bm25 import BM25Index  # noqa: E402
 from app.dense import HashedDenseIndex, OpenAIEmbeddingIndex  # noqa: E402
 from app.embeddings import TfidfIndex  # noqa: E402
 from app.rag import RagEngine  # noqa: E402
 from run_evals import run_evals  # noqa: E402
 
 REFUSAL_THRESHOLD = 0.08
+# Diagnostic only: picked from the sweep printed by main(), on this same
+# question set. Not adopted as a production threshold; that needs
+# held-out questions the threshold was never tuned on.
+BM25_DIAGNOSTIC_THRESHOLD = 3.0
+BM25_SWEEP_THRESHOLDS = (0.5, 1.5, 2.5, 3.0, 4.0, 5.0)
 
 
 def build_engine(index, min_score: float, sample_dir: Path) -> RagEngine:
@@ -87,6 +99,8 @@ def compare(questions: list[dict], sample_dir: Path,
     results = [
         benchmark("TF-IDF (sparse)", TfidfIndex(), REFUSAL_THRESHOLD,
                   questions, sample_dir),
+        benchmark("BM25 (diagnostic threshold, see sweep)", BM25Index(),
+                  BM25_DIAGNOSTIC_THRESHOLD, questions, sample_dir),
         benchmark("Hashed dense 512-d (not semantic)", HashedDenseIndex(dim=512),
                   REFUSAL_THRESHOLD, questions, sample_dir),
     ]
@@ -98,6 +112,26 @@ def compare(questions: list[dict], sample_dir: Path,
             "OpenAI embeddings (unverified, uncalibrated threshold)",
             OpenAIEmbeddingIndex(), threshold, questions, sample_dir))
     return results
+
+
+def bm25_threshold_sweep(questions: list[dict], sample_dir: Path) -> list[dict]:
+    """BM25 pass/refusal trade-off across thresholds (diagnostic).
+
+    BM25 scores are unbounded, so there is no pre-calibrated threshold to
+    reuse. This sweep shows what each candidate threshold would trade
+    off; it must not be read as "the best row is the BM25 score", because
+    that row was chosen on the same questions used to judge it.
+    """
+    engine = build_engine(BM25Index(), BM25_DIAGNOSTIC_THRESHOLD, sample_dir)
+    sweep = []
+    for threshold in BM25_SWEEP_THRESHOLDS:
+        engine.min_score = threshold
+        summary = run_evals(engine, questions)["summary"]
+        sweep.append({"threshold": threshold, "passed": summary["passed"],
+                      "questions": summary["questions"],
+                      "source_accuracy": summary["source_accuracy"],
+                      "refusal_accuracy": summary["refusal_accuracy"]})
+    return sweep
 
 
 def format_markdown(results: list[dict]) -> str:
@@ -133,6 +167,13 @@ def main() -> int:
                 print(f"    - {question}")
         else:
             print("  failed questions: none")
+    print("\nBM25 refusal-threshold sweep (diagnostic only; the best row "
+          "was chosen on this same set, so it is not a fair headline "
+          "score and no threshold is adopted yet):")
+    for row in bm25_threshold_sweep(questions, ROOT / "data" / "sample"):
+        print(f"threshold={row['threshold']:.1f}  passed={row['passed']} / "
+              f"{row['questions']}  source_accuracy={row['source_accuracy']}  "
+              f"refusal_accuracy={row['refusal_accuracy']}")
     if not os.environ.get("OPENAI_API_KEY"):
         print("\nOpenAI embeddings row skipped: OPENAI_API_KEY is not set. "
               "That path is unverified against the live API.")
