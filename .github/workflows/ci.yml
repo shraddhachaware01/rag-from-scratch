@@ -29,5 +29,8 @@ jobs:
       - name: Run evals (60-question set)
         run: python evals/run_evals.py
 
-      - name: Compare retrievers (TF-IDF vs hashed dense, offline)
+      - name: Compare retrievers (TF-IDF vs BM25 vs hashed dense, offline)
         run: python evals/compare_retrievers.py
+
+      - name: Analyse eval failures by cause
+        run: python evals/failure_analysis.py
