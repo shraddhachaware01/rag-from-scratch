@@ -18,6 +18,7 @@ The MVP answerer is extractive by design. An LLM generator can be plugged in lat
 `RagEngine` takes any index with `fit(texts)` / `search(query, top_k)`, so the retriever can be swapped without touching chunking or answering:
 
 - **TF-IDF (default)** — sparse word vectors with IDF weighting (`backend/app/embeddings.py`).
+- **BM25** — classic keyword ranking with term-frequency saturation and document-length normalisation (`backend/app/bm25.py`), benchmarked below. Its scores are unbounded, so it needs a refusal threshold on its own scale; none is adopted yet (see the comparison section).
 - **Hashed dense** — fixed 512-dimension dense vectors built by signed feature hashing of word unigrams, word bigrams, and character 3–5-grams (`backend/app/dense.py`). Fully offline and deterministic. **This is not a semantic embedding model**: it has no training and no notion of meaning, so it cannot match synonyms. What it does add is spelling/morphology robustness (character grams match "chunking" to "chunks", where TF-IDF sees two unrelated tokens) and a real dense-vector search path.
 - **OpenAI embeddings (optional)** — `OpenAIEmbeddingIndex` in the same file calls the OpenAI embeddings API (standard-library `urllib`, no extra dependency) when `OPENAI_API_KEY` is set; model via `OPENAI_EMBEDDING_MODEL` (default `text-embedding-3-small`). **Unverified**: no API key was available when this was written, so it is covered only by unit tests with a fake embedding function and has never run against the live API. Its refusal threshold is likewise uncalibrated.
 
@@ -58,7 +59,7 @@ The image (`backend/Dockerfile`, Python 3.12 slim, non-root user, healthcheck on
 cd backend && python3 -m unittest discover -s tests -v
 ```
 
-19 tests covering chunking, answering/refusal, the eval scorer, the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus both eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
+26 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
 
 ## Evals
 
@@ -134,20 +135,64 @@ so this measures this engine on this corpus, not on unseen documents.
 The numbers are recorded as measured, including the refusal failure,
 rather than tuned until they look good.
 
-## Retriever comparison: TF-IDF vs dense
+## Failure investigation: where the 18 misses come from
 
-`evals/compare_retrievers.py` runs the same 60 questions through both retrievers with everything else held fixed — same documents, chunking (180/40), extractive answerer, refusal threshold (0.08), and scoring — so the retriever is the only variable:
+One pass rate does not say what to fix. `evals/failure_analysis.py` sorts
+every failure into exactly one cause, from observable evidence (top chunk,
+its score, and which query terms actually matched):
+
+```bash
+python3 evals/failure_analysis.py
+```
+
+Measured on 2026-12-27, default TF-IDF engine, same 60 questions:
+
+| Cause | Count | What it means |
+| --- | ---: | --- |
+| Refusal, off-topic | 5 | Answered instead of refused; **every one matched exactly one stray term** ("city", "long", "most", "will", "common") scoring 0.080–0.121, just over the 0.08 threshold |
+| Refusal, near-miss | 5 | Topical but not covered (TypeScript generics, Django migrations, sharding…); real topical words match, so these are the hard refusals |
+| Wrong document | 5 | Another document's chunk ranked first (e.g. "function" pulling a Python-decorator question into the JavaScript notes) |
+| Right document, weak answer | 3 | Correct document first, but the extractive sentence picker missed the expected keywords — the answerer, not the retriever, is weak here |
+
+So refusal is 10 of the 18 misses, and half of those are single-term
+matches. That ordering drives the fix sequence: change **one thing at a
+time** and re-measure — BM25 first (below), then stemming, then a hybrid
+— and judge the final configuration on fresh questions it was never
+tuned on, not on this set.
+
+## Retriever comparison: TF-IDF vs BM25 vs dense
+
+`evals/compare_retrievers.py` runs the same 60 questions through each retriever with everything else held fixed — same documents, chunking (180/40), extractive answerer, and scoring — so the retriever is the only variable. TF-IDF and hashed dense share the 0.08 cosine threshold; BM25 scores are unbounded, so its row uses a diagnostic threshold of 3.0 from the sweep the script prints, labelled as such:
 
 ```bash
 python3 evals/compare_retrievers.py
 ```
 
-Measured on 2026-12-26:
+Measured on 2026-12-27 (BM25 row added; TF-IDF and dense rows unchanged from 2026-12-26):
 
 | Retriever | Passed | Top-source accuracy | Mean keyword coverage | Refusal accuracy | Min answerable top score | Max unanswerable top score |
 | --- | --- | --- | --- | --- | --- | --- |
 | TF-IDF (sparse) | 42 / 60 | 0.896 | 0.844 | 0.167 | 0.0926 | 0.1991 |
+| BM25 (diagnostic threshold 3.0, see below) | 45 / 60 | 0.917 | 0.802 | 0.500 | 5.5285 | 6.8604 |
 | Hashed dense 512-d (not semantic) | 39 / 60 | 0.875 | 0.792 | 0.000 | 0.0771 | 0.1981 |
+
+**BM25, honestly.** The fair, threshold-free comparison is top-source
+accuracy: BM25 ranks the right document first for 44/48 answerable
+questions against TF-IDF's 43/48 — one question better, not a rout — and
+its mean keyword coverage is *lower* (0.802 vs 0.844), so the composed
+answers are slightly worse even when retrieval is right. The 45/60
+headline must not be quoted as "BM25 beats TF-IDF by 3": the 3.0
+threshold was read off a sweep on this same set (0.5 → 39/60, 2.5 →
+42/60, 3.0 → 45/60, 5.0 → 48/60), and picking the best row on the
+questions used to judge it is overfitting. No BM25 threshold is adopted
+and TF-IDF stays the default until a threshold is calibrated on held-out
+questions. What the sweep does show, and what is genuinely different, is
+score separation: BM25 sums per-term evidence, so a single stray word
+scores ~2–3 while every answerable question's top chunk scores at least
+5.53. TF-IDF cosine normalises that count away, which is exactly why one
+matched word ("city") can clear its threshold. The remaining overlap
+(max unanswerable 6.86, a near-miss) means no threshold separates the
+groups perfectly for BM25 either.
 
 The hashed dense retriever still **loses**, though by less than on the old
 30-question set (25/30 vs 30/30 then; 39/60 vs 42/60 now). Both
@@ -177,7 +222,11 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - [x] CI: backend tests + evals on push/PR (GitHub Actions)
 - [ ] LLM-generated answers grounded in retrieved chunks
 - [x] Evals: 60-question test set (paraphrase, scenario, off-topic, near-miss) with retrieval/answer/refusal scoring and a threshold sweep (see `evals/`)
+- [x] Failure investigation: all 18 misses sorted by cause (`evals/failure_analysis.py`) — refusal 10, wrong document 5, weak answer 3
+- [x] BM25 retriever from scratch, benchmarked one-change-at-a-time (top-source 44/48 vs TF-IDF 43/48; threshold not yet calibrated, TF-IDF stays default)
+- [ ] Stemming, then hybrid retrieval, each measured separately against the same set
 - [ ] Fix refusal at corpus scale: minimum matched-term/coverage rule plus a threshold calibrated on held-out questions (the 60-question set shows 2/12 refusals at 0.08)
+- [ ] Final score on fresh questions never used for tuning
 
 ## What I learned
 
@@ -187,3 +236,4 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - How to measure retrieval, answering, and refusal separately with a fixed question set instead of judging by impressions
 - That a perfect eval score on a tiny corpus can hide a broken refusal path: growing from 3 documents/6 chunks to 6 documents/27 chunks and paraphrasing the questions dropped refusal accuracy from 6/6 to 2/12, because single stray word matches clear a threshold calibrated on the small corpus
 - That "dense" alone buys nothing: hashed n-gram vectors without IDF or training scored worse than TF-IDF (39/60 vs 42/60) and their answerable/unanswerable score ranges overlap, so no refusal threshold can fix them — the value of dense retrieval comes from the trained embedding model, not the vector shape
+- That sorting failures by cause changes the fix order: 10 of 18 misses were refusal failures and 5 of those matched exactly one stray word, so the threshold/score-scale problem mattered more than ranking — and that BM25's summed per-term scores separate single-word matches (~2–3) from real multi-term matches (≥5.53) in a way cosine similarity cannot, while still not separating near-miss questions
