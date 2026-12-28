@@ -101,6 +101,12 @@ def compare(questions: list[dict], sample_dir: Path,
                   questions, sample_dir),
         benchmark("BM25 (diagnostic threshold, see sweep)", BM25Index(),
                   BM25_DIAGNOSTIC_THRESHOLD, questions, sample_dir),
+        # Change 2 in the fix sequence: stemming alone, same thresholds
+        # as each baseline, so stemming is the only variable.
+        benchmark("TF-IDF + stemming", TfidfIndex(stem=True),
+                  REFUSAL_THRESHOLD, questions, sample_dir),
+        benchmark("BM25 + stemming (diagnostic threshold)", BM25Index(stem=True),
+                  BM25_DIAGNOSTIC_THRESHOLD, questions, sample_dir),
         benchmark("Hashed dense 512-d (not semantic)", HashedDenseIndex(dim=512),
                   REFUSAL_THRESHOLD, questions, sample_dir),
     ]

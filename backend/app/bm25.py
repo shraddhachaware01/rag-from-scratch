@@ -25,7 +25,8 @@ class BM25Index:
     """Same ``fit(texts)`` / ``search(query, top_k)`` interface as
     ``TfidfIndex``, so it can be swapped into ``RagEngine`` unchanged."""
 
-    def __init__(self, k1: float = 1.5, b: float = 0.75) -> None:
+    def __init__(self, k1: float = 1.5, b: float = 0.75, stem: bool = False) -> None:
+        self.stem = stem
         if k1 <= 0:
             raise ValueError("k1 must be positive")
         if not 0.0 <= b <= 1.0:
@@ -37,7 +38,7 @@ class BM25Index:
         self.avg_length: float = 0.0
 
     def fit(self, texts: list[str]) -> None:
-        docs = [tokenize(t) for t in texts]
+        docs = [tokenize(t, stem=self.stem) for t in texts]
         n = len(docs)
         df = Counter()
         for doc in docs:
@@ -53,7 +54,7 @@ class BM25Index:
         self.avg_length = (sum(self.doc_lengths) / n) if n else 0.0
 
     def search(self, query: str, top_k: int = 4) -> list[tuple[int, float]]:
-        query_terms = set(tokenize(query))
+        query_terms = set(tokenize(query, stem=self.stem))
         if not query_terms or not self.term_freqs:
             return []
         scores = []

@@ -59,7 +59,7 @@ The image (`backend/Dockerfile`, Python 3.12 slim, non-root user, healthcheck on
 cd backend && python3 -m unittest discover -s tests -v
 ```
 
-26 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
+32 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, stemming (word forms meeting, lookalike words untouched, opt-in indexes), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
 
 ## Evals
 
@@ -168,12 +168,14 @@ tuned on, not on this set.
 python3 evals/compare_retrievers.py
 ```
 
-Measured on 2026-12-27 (BM25 row added; TF-IDF and dense rows unchanged from 2026-12-26):
+Measured on 2026-12-27 (BM25 row) and 2026-12-28 (stemming rows; TF-IDF and dense rows unchanged from 2026-12-26):
 
 | Retriever | Passed | Top-source accuracy | Mean keyword coverage | Refusal accuracy | Min answerable top score | Max unanswerable top score |
 | --- | --- | --- | --- | --- | --- | --- |
 | TF-IDF (sparse) | 42 / 60 | 0.896 | 0.844 | 0.167 | 0.0926 | 0.1991 |
 | BM25 (diagnostic threshold 3.0, see below) | 45 / 60 | 0.917 | 0.802 | 0.500 | 5.5285 | 6.8604 |
+| TF-IDF + stemming | 44 / 60 | 0.958 | 0.844 | 0.167 | 0.101 | 0.2337 |
+| BM25 + stemming (diagnostic threshold 3.0) | 48 / 60 | 0.958 | 0.844 | 0.500 | 5.7468 | 7.9944 |
 | Hashed dense 512-d (not semantic) | 39 / 60 | 0.875 | 0.792 | 0.000 | 0.0771 | 0.1981 |
 
 **BM25, honestly.** The fair, threshold-free comparison is top-source
@@ -193,6 +195,24 @@ scores ~2–3 while every answerable question's top chunk scores at least
 matched word ("city") can clear its threshold. The remaining overlap
 (max unanswerable 6.86, a near-miss) means no threshold separates the
 groups perfectly for BM25 either.
+
+**Stemming (change 2, measured 2026-12-28).** A light stemmer written
+from scratch (`backend/app/stemming.py`: ordered suffix rules, so
+"chunking"/"chunks"/"chunked" all become "chunk" and
+"retrieving"/"retrieval" meet at "retriev"; lookalikes like "king",
+"this", "status" are left alone). It is opt-in (`stem=True`) and was
+measured alone, at each baseline's own threshold, so stemming is the
+only variable. It helps ranking clearly: top-source accuracy rises
+from 43/48 to 46/48 for TF-IDF and 44/48 to 46/48 for BM25, passed
+42→44 and 45→48, and BM25 keyword coverage recovers 0.802→0.844.
+It does **not** help refusal: refusal accuracy is unchanged for both
+(2/12 and 6/12), and the highest unanswerable score *rises*
+(0.199→0.234 TF-IDF, 6.86→7.99 BM25) because stemming also creates
+more matches for near-miss questions — one previously refused
+question (GitHub Actions YAML) is now answered, offset by one newly
+refused. So stemming is a ranking win and a refusal wash, and it
+stays opt-in, not the default, until the hybrid step and a final
+score on fresh questions say otherwise.
 
 The hashed dense retriever still **loses**, though by less than on the old
 30-question set (25/30 vs 30/30 then; 39/60 vs 42/60 now). Both
@@ -224,7 +244,8 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - [x] Evals: 60-question test set (paraphrase, scenario, off-topic, near-miss) with retrieval/answer/refusal scoring and a threshold sweep (see `evals/`)
 - [x] Failure investigation: all 18 misses sorted by cause (`evals/failure_analysis.py`) — refusal 10, wrong document 5, weak answer 3
 - [x] BM25 retriever from scratch, benchmarked one-change-at-a-time (top-source 44/48 vs TF-IDF 43/48; threshold not yet calibrated, TF-IDF stays default)
-- [ ] Stemming, then hybrid retrieval, each measured separately against the same set
+- [x] Stemming from scratch, measured separately (top-source 43→46/48 TF-IDF, 44→46/48 BM25; refusal unchanged, stays opt-in)
+- [ ] Hybrid retrieval, measured separately against the same set
 - [ ] Fix refusal at corpus scale: minimum matched-term/coverage rule plus a threshold calibrated on held-out questions (the 60-question set shows 2/12 refusals at 0.08)
 - [ ] Final score on fresh questions never used for tuning
 
@@ -236,4 +257,5 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - How to measure retrieval, answering, and refusal separately with a fixed question set instead of judging by impressions
 - That a perfect eval score on a tiny corpus can hide a broken refusal path: growing from 3 documents/6 chunks to 6 documents/27 chunks and paraphrasing the questions dropped refusal accuracy from 6/6 to 2/12, because single stray word matches clear a threshold calibrated on the small corpus
 - That "dense" alone buys nothing: hashed n-gram vectors without IDF or training scored worse than TF-IDF (39/60 vs 42/60) and their answerable/unanswerable score ranges overlap, so no refusal threshold can fix them — the value of dense retrieval comes from the trained embedding model, not the vector shape
+- That stemming fixes word-form mismatches ("chunking" vs "chunks") and measurably improves ranking, but creates matches for near-miss questions too, so refusal does not improve — a fix for one failure bucket is not a fix for another
 - That sorting failures by cause changes the fix order: 10 of 18 misses were refusal failures and 5 of those matched exactly one stray word, so the threshold/score-scale problem mattered more than ranking — and that BM25's summed per-term scores separate single-word matches (~2–3) from real multi-term matches (≥5.53) in a way cosine similarity cannot, while still not separating near-miss questions
