@@ -19,6 +19,7 @@ The MVP answerer is extractive by design. An LLM generator can be plugged in lat
 
 - **TF-IDF (default)** — sparse word vectors with IDF weighting (`backend/app/embeddings.py`).
 - **BM25** — classic keyword ranking with term-frequency saturation and document-length normalisation (`backend/app/bm25.py`), benchmarked below. Its scores are unbounded, so it needs a refusal threshold on its own scale; none is adopted yet (see the comparison section).
+- **Hybrid RRF (opt-in)** — TF-IDF and BM25 rankings fused by reciprocal rank fusion (`backend/app/hybrid.py`, k=60): each chunk scores `1/(60+rank)` per list, summed, so agreement between the two retrievers wins and their incompatible score scales never need normalising. Measured below: best top-source accuracy on this set when combined with stemming, but RRF scores encode rank, not match strength, so they cannot drive refusal — that needs separate evidence (see the comparison section).
 - **Hashed dense** — fixed 512-dimension dense vectors built by signed feature hashing of word unigrams, word bigrams, and character 3–5-grams (`backend/app/dense.py`). Fully offline and deterministic. **This is not a semantic embedding model**: it has no training and no notion of meaning, so it cannot match synonyms. What it does add is spelling/morphology robustness (character grams match "chunking" to "chunks", where TF-IDF sees two unrelated tokens) and a real dense-vector search path.
 - **OpenAI embeddings (optional)** — `OpenAIEmbeddingIndex` in the same file calls the OpenAI embeddings API (standard-library `urllib`, no extra dependency) when `OPENAI_API_KEY` is set; model via `OPENAI_EMBEDDING_MODEL` (default `text-embedding-3-small`). **Unverified**: no API key was available when this was written, so it is covered only by unit tests with a fake embedding function and has never run against the live API. Its refusal threshold is likewise uncalibrated.
 
@@ -59,7 +60,7 @@ The image (`backend/Dockerfile`, Python 3.12 slim, non-root user, healthcheck on
 cd backend && python3 -m unittest discover -s tests -v
 ```
 
-32 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, stemming (word forms meeting, lookalike words untouched, opt-in indexes), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
+41 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, stemming (word forms meeting, lookalike words untouched, opt-in indexes), hybrid RRF (agreement beats a single list's favourite, weights, opt-in stemming, and a pinned test that a one-stray-word match scores the same 2/61 as a strong match), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
 
 ## Evals
 
@@ -160,15 +161,15 @@ time** and re-measure — BM25 first (below), then stemming, then a hybrid
 — and judge the final configuration on fresh questions it was never
 tuned on, not on this set.
 
-## Retriever comparison: TF-IDF vs BM25 vs dense
+## Retriever comparison: TF-IDF vs BM25 vs hybrid vs dense
 
-`evals/compare_retrievers.py` runs the same 60 questions through each retriever with everything else held fixed — same documents, chunking (180/40), extractive answerer, and scoring — so the retriever is the only variable. TF-IDF and hashed dense share the 0.08 cosine threshold; BM25 scores are unbounded, so its row uses a diagnostic threshold of 3.0 from the sweep the script prints, labelled as such:
+`evals/compare_retrievers.py` runs the same 60 questions through each retriever with everything else held fixed — same documents, chunking (180/40), extractive answerer, and scoring — so the retriever is the only variable. TF-IDF and hashed dense share the 0.08 cosine threshold; BM25 scores are unbounded, so its row uses a diagnostic threshold of 3.0 from the sweep the script prints, labelled as such; hybrid RRF scores are rank-based and cannot carry a refusal threshold at all, so its rows use threshold 0.0 — answer on any match, refuse only when nothing matches — and refusal is reported as measured:
 
 ```bash
 python3 evals/compare_retrievers.py
 ```
 
-Measured on 2026-12-27 (BM25 row) and 2026-12-28 (stemming rows; TF-IDF and dense rows unchanged from 2026-12-26):
+Measured on 2026-12-27 (BM25 row), 2026-12-28 (stemming rows) and 2026-12-29 (hybrid rows; TF-IDF and dense rows unchanged from 2026-12-26):
 
 | Retriever | Passed | Top-source accuracy | Mean keyword coverage | Refusal accuracy | Min answerable top score | Max unanswerable top score |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -176,6 +177,8 @@ Measured on 2026-12-27 (BM25 row) and 2026-12-28 (stemming rows; TF-IDF and dens
 | BM25 (diagnostic threshold 3.0, see below) | 45 / 60 | 0.917 | 0.802 | 0.500 | 5.5285 | 6.8604 |
 | TF-IDF + stemming | 44 / 60 | 0.958 | 0.844 | 0.167 | 0.101 | 0.2337 |
 | BM25 + stemming (diagnostic threshold 3.0) | 48 / 60 | 0.958 | 0.844 | 0.500 | 5.7468 | 7.9944 |
+| Hybrid RRF TF-IDF+BM25 (no refusal threshold) | 40 / 60 | 0.917 | 0.823 | 0.000 | 0.0323 | 0.0328 |
+| Hybrid RRF + stemming (no refusal threshold) | 43 / 60 | 0.979 | 0.854 | 0.000 | 0.032 | 0.0328 |
 | Hashed dense 512-d (not semantic) | 39 / 60 | 0.875 | 0.792 | 0.000 | 0.0771 | 0.1981 |
 
 **BM25, honestly.** The fair, threshold-free comparison is top-source
@@ -214,6 +217,36 @@ refused. So stemming is a ranking win and a refusal wash, and it
 stays opt-in, not the default, until the hybrid step and a final
 score on fresh questions say otherwise.
 
+**Hybrid RRF (change 3, measured 2026-12-29).** Reciprocal rank fusion
+(`backend/app/hybrid.py`, k=60, equal weights) of the TF-IDF and BM25
+rankings, measured plain and with stemming so each change stays a
+separate variable. On ranking it is the best configuration measured so
+far on this set: plain hybrid matches BM25's top-source accuracy
+(44/48, against TF-IDF's 43/48), and hybrid + stemming reaches 47/48
+(0.979) with the highest mean keyword coverage (0.854) and 43 of 48
+answerable questions passed — more than any single retriever. The two
+retrievers make partly different mistakes, and fusion keeps the chunk
+both of them rank highly. On refusal it is the worst row in the table,
+and honestly so: 0/12 refused. That is not a tuning failure, it is what
+RRF scores are. RRF keeps only ranks and discards match strength, so a
+question matching one stray word ("city") still has a rank-1 chunk in
+both lists and scores the maximum 2/61 = 0.0328 — the same as a strong
+many-word match, and *higher* than the weakest answerable question's
+top score (0.0323 plain, 0.032 with stemming). The diagnostic sweep the
+script prints shows the cliff: refusal stays 0.000 at every threshold
+up to 0.032, then at 0.033 (just above 2/61) everything is refused and
+the set scores 12/60. No threshold on the fused score can separate the
+groups, and none was tuned or adopted. So hybrid + stemming is the
+ranking winner and a refusal non-starter on its own: adopting it needs
+refusal evidence from outside the fused score — a minimum
+matched-term/coverage rule, or a threshold on one underlying
+retriever's score — calibrated on held-out questions, then judged on
+fresh questions. Until then it stays opt-in and TF-IDF stays default.
+The 40/60 and 43/60 headlines must not be compared with the other rows'
+pass counts, because those rows include refusals at their thresholds
+and the hybrid rows refuse nothing; top-source accuracy and keyword
+coverage are the fair columns.
+
 The hashed dense retriever still **loses**, though by less than on the old
 30-question set (25/30 vs 30/30 then; 39/60 vs 42/60 now). Both
 retrievers fail the same six answerable questions, which points at the
@@ -245,7 +278,7 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - [x] Failure investigation: all 18 misses sorted by cause (`evals/failure_analysis.py`) — refusal 10, wrong document 5, weak answer 3
 - [x] BM25 retriever from scratch, benchmarked one-change-at-a-time (top-source 44/48 vs TF-IDF 43/48; threshold not yet calibrated, TF-IDF stays default)
 - [x] Stemming from scratch, measured separately (top-source 43→46/48 TF-IDF, 44→46/48 BM25; refusal unchanged, stays opt-in)
-- [ ] Hybrid retrieval, measured separately against the same set
+- [x] Hybrid retrieval (RRF over TF-IDF + BM25), measured separately: top-source 44/48 plain, 47/48 with stemming — best ranking on this set — but refusal 0/12, because rank-based RRF scores cannot carry a refusal threshold; stays opt-in until refusal uses separate evidence calibrated on held-out questions
 - [ ] Fix refusal at corpus scale: minimum matched-term/coverage rule plus a threshold calibrated on held-out questions (the 60-question set shows 2/12 refusals at 0.08)
 - [ ] Final score on fresh questions never used for tuning
 
@@ -258,4 +291,5 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - That a perfect eval score on a tiny corpus can hide a broken refusal path: growing from 3 documents/6 chunks to 6 documents/27 chunks and paraphrasing the questions dropped refusal accuracy from 6/6 to 2/12, because single stray word matches clear a threshold calibrated on the small corpus
 - That "dense" alone buys nothing: hashed n-gram vectors without IDF or training scored worse than TF-IDF (39/60 vs 42/60) and their answerable/unanswerable score ranges overlap, so no refusal threshold can fix them — the value of dense retrieval comes from the trained embedding model, not the vector shape
 - That stemming fixes word-form mismatches ("chunking" vs "chunks") and measurably improves ranking, but creates matches for near-miss questions too, so refusal does not improve — a fix for one failure bucket is not a fix for another
+- That hybrid fusion fixes ranking, not refusal: RRF over TF-IDF + BM25 (with stemming) ranked the right document first for 47/48 answerable questions, the best measured here, yet refused 0/12 unanswerable ones — because a rank-based score gives a one-stray-word match the same maximum 2/61 as a strong match, so refusal needs evidence the fused score throws away
 - That sorting failures by cause changes the fix order: 10 of 18 misses were refusal failures and 5 of those matched exactly one stray word, so the threshold/score-scale problem mattered more than ranking — and that BM25's summed per-term scores separate single-word matches (~2–3) from real multi-term matches (≥5.53) in a way cosine similarity cannot, while still not separating near-miss questions

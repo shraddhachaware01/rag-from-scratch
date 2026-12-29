@@ -107,7 +107,7 @@ class TestCompareRetrievers(unittest.TestCase):
     def test_compare_runs_all_offline_retrievers_on_eval_set(self):
         questions = json.loads((ROOT / "evals" / "questions.json").read_text())
         results = compare(questions, ROOT / "data" / "sample", include_openai=False)
-        self.assertEqual(len(results), 5)  # + TF-IDF/BM25 stemming rows
+        self.assertEqual(len(results), 7)  # + stemming rows, + hybrid RRF rows
         for result in results:
             summary = result["summary"]
             self.assertEqual(summary["questions"], 60)
@@ -122,6 +122,7 @@ class TestCompareRetrievers(unittest.TestCase):
         self.assertIn("BM25", table)
         self.assertIn("Hashed dense", table)
         self.assertIn("stemming", table)
+        self.assertIn("Hybrid RRF", table)
 
 
 if __name__ == "__main__":

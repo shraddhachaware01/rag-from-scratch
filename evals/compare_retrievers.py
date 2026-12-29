@@ -12,6 +12,16 @@ how chunks are represented and matched:
   diagnostic threshold from a sweep on this same set, which is labelled
   as such because choosing it here and judging it here would overfit.
   The threshold-free comparison is top-source accuracy.
+- Hybrid (change 3): TF-IDF + BM25 rankings fused by reciprocal rank
+  fusion (``app.hybrid``, k=60), measured plain and with stemming so each
+  change stays a separate variable. RRF scores are rank-based -- a
+  one-stray-word match ranked first by both retrievers scores the same
+  2/61 as a strong many-word match -- so there is no honest refusal
+  threshold on the RRF score. The hybrid rows therefore use threshold
+  0.0 (answer whenever either retriever finds any match; refuse only on
+  no match at all) and refusal is reported as measured, not tuned. A
+  diagnostic sweep below shows the cliff any RRF threshold would hit.
+  The fair comparison for hybrid is top-source accuracy.
 - Hashed dense: fixed 512-dim dense vectors from signed hashing of word
   unigrams/bigrams and character 3-5-grams (``app.dense``). This is NOT
   a semantic embedding model; it is an offline, deterministic stand-in
@@ -44,6 +54,7 @@ sys.path.insert(0, str(ROOT / "evals"))
 from app.bm25 import BM25Index  # noqa: E402
 from app.dense import HashedDenseIndex, OpenAIEmbeddingIndex  # noqa: E402
 from app.embeddings import TfidfIndex  # noqa: E402
+from app.hybrid import HybridIndex  # noqa: E402
 from app.rag import RagEngine  # noqa: E402
 from run_evals import run_evals  # noqa: E402
 
@@ -53,6 +64,12 @@ REFUSAL_THRESHOLD = 0.08
 # held-out questions the threshold was never tuned on.
 BM25_DIAGNOSTIC_THRESHOLD = 3.0
 BM25_SWEEP_THRESHOLDS = (0.5, 1.5, 2.5, 3.0, 4.0, 5.0)
+# Not a calibrated threshold: 0.0 means "answer on any match, refuse only
+# when neither retriever matches anything". RRF scores encode rank, not
+# match strength (max 2/61 at k=60), so no value separates answerable
+# from unanswerable questions; see hybrid_threshold_sweep().
+HYBRID_NO_THRESHOLD = 0.0
+HYBRID_SWEEP_THRESHOLDS = (0.0, 0.016, 0.025, 0.032, 0.033)
 
 
 def build_engine(index, min_score: float, sample_dir: Path) -> RagEngine:
@@ -107,6 +124,14 @@ def compare(questions: list[dict], sample_dir: Path,
                   REFUSAL_THRESHOLD, questions, sample_dir),
         benchmark("BM25 + stemming (diagnostic threshold)", BM25Index(stem=True),
                   BM25_DIAGNOSTIC_THRESHOLD, questions, sample_dir),
+        # Change 3: hybrid RRF, plain then with stemming. Threshold 0.0
+        # is "no refusal threshold" (see HYBRID_NO_THRESHOLD), so the
+        # refusal column is measured honestly, not tuned on this set.
+        benchmark("Hybrid RRF TF-IDF+BM25 (no refusal threshold)",
+                  HybridIndex(), HYBRID_NO_THRESHOLD, questions, sample_dir),
+        benchmark("Hybrid RRF + stemming (no refusal threshold)",
+                  HybridIndex(stem=True), HYBRID_NO_THRESHOLD,
+                  questions, sample_dir),
         benchmark("Hashed dense 512-d (not semantic)", HashedDenseIndex(dim=512),
                   REFUSAL_THRESHOLD, questions, sample_dir),
     ]
@@ -131,6 +156,28 @@ def bm25_threshold_sweep(questions: list[dict], sample_dir: Path) -> list[dict]:
     engine = build_engine(BM25Index(), BM25_DIAGNOSTIC_THRESHOLD, sample_dir)
     sweep = []
     for threshold in BM25_SWEEP_THRESHOLDS:
+        engine.min_score = threshold
+        summary = run_evals(engine, questions)["summary"]
+        sweep.append({"threshold": threshold, "passed": summary["passed"],
+                      "questions": summary["questions"],
+                      "source_accuracy": summary["source_accuracy"],
+                      "refusal_accuracy": summary["refusal_accuracy"]})
+    return sweep
+
+
+def hybrid_threshold_sweep(questions: list[dict], sample_dir: Path) -> list[dict]:
+    """Hybrid pass/refusal across RRF-score thresholds (diagnostic).
+
+    Expected shape, from the maths rather than tuning: RRF scores cluster
+    just under the 2/61 maximum for both answerable and unanswerable
+    questions (both have a rank-1 chunk in each list), so refusal stays
+    near zero until the threshold passes 2/61, where everything is
+    refused. That cliff is the finding: refusal for a hybrid needs
+    separate evidence, not a threshold on the fused score.
+    """
+    engine = build_engine(HybridIndex(), HYBRID_NO_THRESHOLD, sample_dir)
+    sweep = []
+    for threshold in HYBRID_SWEEP_THRESHOLDS:
         engine.min_score = threshold
         summary = run_evals(engine, questions)["summary"]
         sweep.append({"threshold": threshold, "passed": summary["passed"],
@@ -178,6 +225,13 @@ def main() -> int:
           "score and no threshold is adopted yet):")
     for row in bm25_threshold_sweep(questions, ROOT / "data" / "sample"):
         print(f"threshold={row['threshold']:.1f}  passed={row['passed']} / "
+              f"{row['questions']}  source_accuracy={row['source_accuracy']}  "
+              f"refusal_accuracy={row['refusal_accuracy']}")
+    print("\nHybrid RRF refusal-threshold sweep (diagnostic only; RRF "
+          "scores are rank-based, max 2/61 = 0.0328, so this shows the "
+          "cliff rather than a threshold to adopt -- none is adopted):")
+    for row in hybrid_threshold_sweep(questions, ROOT / "data" / "sample"):
+        print(f"threshold={row['threshold']:.3f}  passed={row['passed']} / "
               f"{row['questions']}  source_accuracy={row['source_accuracy']}  "
               f"refusal_accuracy={row['refusal_accuracy']}")
     if not os.environ.get("OPENAI_API_KEY"):
