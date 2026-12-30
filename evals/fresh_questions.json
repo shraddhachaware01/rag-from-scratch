@@ -1,0 +1,196 @@
+[
+  {
+    "question": "My array method should transform every element into a new array without changing the original - which method does that, and which one only keeps elements passing a test?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "map",
+      "filter"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "Why is comparing money amounts with decimal numbers risky in JavaScript, and what should I store instead?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "floating point",
+      "integer"
+    ],
+    "kind": "fresh_scenario"
+  },
+  {
+    "question": "I need to pull values out of an object into separate variables in one line - what syntax is that?",
+    "expected_source": "javascript-notes.md",
+    "expected_keywords": [
+      "destructuring"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "Two Python packages need different versions of the same library - how do I keep their environments separate?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "virtual environment",
+      "isolated"
+    ],
+    "kind": "fresh_scenario"
+  },
+  {
+    "question": "What does slicing with a negative step do to a string in Python?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "slicing",
+      "reverses"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "My wrapper function must forward any arguments it receives without naming them - what Python syntax allows that?",
+    "expected_source": "python-notes.md",
+    "expected_keywords": [
+      "star args",
+      "kwargs"
+    ],
+    "kind": "fresh_scenario"
+  },
+  {
+    "question": "Why can a generated answer still contain details that appear nowhere in the retrieved passages, and how does a reader catch that?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "hallucinate",
+      "citation"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "My chunks are very large and matches feel diluted - what trade-off am I hitting?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "chunk",
+      "dilute"
+    ],
+    "kind": "fresh_scenario"
+  },
+  {
+    "question": "What does mean reciprocal rank punish that recall at k does not?",
+    "expected_source": "rag-notes.md",
+    "expected_keywords": [
+      "reciprocal rank",
+      "rank"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "A report must count orders per customer and only show customers with more than five - which clauses group and filter the groups?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "group by",
+      "having"
+    ],
+    "kind": "fresh_scenario"
+  },
+  {
+    "question": "What happens to committed data if the database server crashes right after a transaction finishes?",
+    "expected_source": "databases-notes.md",
+    "expected_keywords": [
+      "durability",
+      "crash"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "How do I see which commit last changed each line of a file?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "blame"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "I only want to see what changed in my working tree before committing - which command shows the exact line changes?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "diff"
+    ],
+    "kind": "fresh_scenario"
+  },
+  {
+    "question": "Why is a branch cheap to create in Git?",
+    "expected_source": "git-notes.md",
+    "expected_keywords": [
+      "branch",
+      "pointer"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "Which status code family means the client made the mistake, and which means the server failed?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "4",
+      "5"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "My list endpoint returns ten thousand records at once - what should I add so clients fetch it in pieces?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "pagination"
+    ],
+    "kind": "fresh_scenario"
+  },
+  {
+    "question": "How does caching make reads faster, and what is the price when the underlying data changes?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "cache",
+      "stale"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "PUT versus PATCH - which one replaces the whole resource and which changes only part of it?",
+    "expected_source": "http-and-apis-notes.md",
+    "expected_keywords": [
+      "put",
+      "patch"
+    ],
+    "kind": "fresh_paraphrase"
+  },
+  {
+    "question": "Which mountain is the tallest in the world?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "fresh_unanswerable"
+  },
+  {
+    "question": "How many players are on a football team on the field?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "fresh_unanswerable"
+  },
+  {
+    "question": "What year did humans first land on the moon?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "fresh_unanswerable"
+  },
+  {
+    "question": "How do I configure webpack to bundle a JavaScript application?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "fresh_near_miss"
+  },
+  {
+    "question": "How does Kubernetes schedule pods across nodes in a cluster?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "fresh_near_miss"
+  },
+  {
+    "question": "What is the difference between TCP and UDP packet delivery?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "kind": "fresh_near_miss"
+  }
+]

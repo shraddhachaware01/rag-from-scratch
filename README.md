@@ -60,7 +60,7 @@ The image (`backend/Dockerfile`, Python 3.12 slim, non-root user, healthcheck on
 cd backend && python3 -m unittest discover -s tests -v
 ```
 
-41 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, stemming (word forms meeting, lookalike words untouched, opt-in indexes), hybrid RRF (agreement beats a single list's favourite, weights, opt-in stemming, and a pinned test that a one-stray-word match scores the same 2/61 as a strong match), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
+43 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, stemming (word forms meeting, lookalike words untouched, opt-in indexes), hybrid RRF (agreement beats a single list's favourite, weights, opt-in stemming, and a pinned test that a one-stray-word match scores the same 2/61 as a strong match), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
 
 ## Evals
 
@@ -246,6 +246,25 @@ The 40/60 and 43/60 headlines must not be compared with the other rows'
 pass counts, because those rows include refusals at their thresholds
 and the hybrid rows refuse nothing; top-source accuracy and keyword
 coverage are the fair columns.
+
+**Fresh held-out questions (measured 2026-12-30).** All changes above
+were measured on the same 60 questions, which flatters them. So the
+identical benchmark was run on 24 fresh questions
+(`evals/fresh_questions.json`, `python3 evals/run_fresh.py`) written
+after those changes and used for no tuning; thresholds stayed exactly
+where the 60-question work left them. Result: ranking generalises —
+TF-IDF, BM25, stemming and hybrid all rank the right document first
+for 18/18 answerable fresh questions (hashed dense 16/18) — and the
+refusal weakness is real, not a quirk of the tuning set: TF-IDF and
+hybrid refuse only 1/6 fresh unanswerable questions. BM25 at its
+diagnostic 3.0 threshold (read off the old set, so still not adopted)
+refuses 5/6 fresh and passes 22/24, the best fresh headline; that is
+the first held-out evidence that a BM25 threshold in that region may
+be genuinely calibrated rather than overfit, and calibrating it
+properly is the next step. Honest limits: 24 questions is small, the
+same author wrote both sets, and one fresh answerable question (Python
+`*args`/`**kwargs`) fails keyword coverage for most retrievers — right
+document, weak composed answer.
 
 The hashed dense retriever still **loses**, though by less than on the old
 30-question set (25/30 vs 30/30 then; 39/60 vs 42/60 now). Both
