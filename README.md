@@ -60,7 +60,7 @@ The image (`backend/Dockerfile`, Python 3.12 slim, non-root user, healthcheck on
 cd backend && python3 -m unittest discover -s tests -v
 ```
 
-43 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, stemming (word forms meeting, lookalike words untouched, opt-in indexes), hybrid RRF (agreement beats a single list's favourite, weights, opt-in stemming, and a pinned test that a one-stray-word match scores the same 2/61 as a strong match), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
+53 tests covering chunking, answering/refusal, the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, the matched-term refusal evidence (distinct-term counting, stopwords never counting, the N boundary, and the combined rule on a synthetic engine), stemming (word forms meeting, lookalike words untouched, opt-in indexes), hybrid RRF (agreement beats a single list's favourite, weights, opt-in stemming, and a pinned test that a one-stray-word match scores the same 2/61 as a strong match), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
 
 ## Evals
 
@@ -114,11 +114,12 @@ with refusal accuracy 0.750, but top-source accuracy falls to 0.812
 because genuinely answerable questions start being refused, and picking
 0.13 because it wins on this same set would be overfitting. No single
 threshold separates the groups (lowest answerable top score 0.0926,
-highest unanswerable 0.1991). Candidate fixes, not yet implemented:
-require at least two distinct matched query terms (or a minimum fraction
-of the question's terms) before answering, widen the stopword list, and
-calibrate any new threshold on questions held out from the ones used to
-judge it.
+highest unanswerable 0.1991). Candidate fixes: require a minimum number of distinct matched query
+terms (or a minimum fraction of the question's terms) before answering,
+widen the stopword list, and calibrate any new rule on questions held
+out from the ones used to judge it. The matched-term rule has since
+been measured on this dev set — see "Refusal evidence" below — but it
+is not adopted.
 
 **Paraphrases sometimes retrieve the wrong document, or the right
 document but the wrong sentences.** 8 of 48 answerable questions failed:
@@ -160,6 +161,54 @@ matches. That ordering drives the fix sequence: change **one thing at a
 time** and re-measure — BM25 first (below), then stemming, then a hybrid
 — and judge the final configuration on fresh questions it was never
 tuned on, not on this set.
+
+## Refusal evidence: a minimum matched-term rule (measured, not adopted)
+
+Cosine similarity normalises away *how many* distinct query terms
+matched, which is why one stray word can clear the 0.08 threshold.
+`evals/refusal_evidence.py` measures the candidate fix from the
+roadmap as separate evidence, combined with the current threshold:
+
+> Answer only if the top chunk clears the TF-IDF threshold of 0.08
+> **and** matches at least N distinct query terms.
+
+"Terms" are the content terms `tokenize()` produces (stopwords and
+one-character tokens removed, repeats counted once) — a lexical count,
+not a semantic one, so words missing from the stopword list ("will",
+"most", "long") still count. Measured on 2026-12-31, dev set only
+(`evals/questions.json`); the held-out fresh questions were not read:
+
+```bash
+python3 evals/refusal_evidence.py
+```
+
+| Rule (with 0.08 threshold) | Passed | Answerable passed | Refused | Off-topic refused | Near-miss refused |
+| --- | --- | --- | --- | --- | --- |
+| Threshold only (baseline) | 42 / 60 | 40 / 48 | 2 / 12 | 1 / 6 | 1 / 6 |
+| N = 1 | 42 / 60 | 40 / 48 | 2 / 12 | 1 / 6 | 1 / 6 |
+| N = 2 | 49 / 60 | 40 / 48 | 9 / 12 | 6 / 6 | 3 / 6 |
+| N = 3 | 50 / 60 | 38 / 48 | 12 / 12 | 6 / 6 | 6 / 6 |
+
+Why: the top chunk matches 2–10 distinct terms for every answerable
+question (minimum 2, three questions), but only 1 term for 9 of the 12
+unanswerable questions and 2 terms for the other 3 (all near-miss).
+N = 1 changes nothing, as expected — a positive cosine score already
+requires one matched term. N = 2 newly refuses 7 unanswerable
+questions (the other two single-term ones were already refused by the
+threshold) and loses no answerable passes on this set. N = 3 refuses
+all 12, but at a real cost: it also refuses the three answerable
+questions whose top chunk matches only 2 terms, two of which were
+passing, so answerable passes fall 40 → 38. The extra point of
+headline score (50 vs 49) is bought with answerable questions.
+
+**Not adopted.** These numbers are dev-set only, and choosing N = 2
+or 3 because it wins on the same 60 questions used to judge it would
+be overfitting — the same trap as the threshold sweep above. Default
+behaviour is unchanged (TF-IDF, threshold 0.08, no matched-term rule).
+The next step is to calibrate/confirm a rule on held-out questions
+that played no part in picking N, then judge it there; a coverage
+fraction (matched ÷ query terms) is the other variant worth measuring
+the same way.
 
 ## Retriever comparison: TF-IDF vs BM25 vs hybrid vs dense
 
@@ -298,7 +347,7 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - [x] BM25 retriever from scratch, benchmarked one-change-at-a-time (top-source 44/48 vs TF-IDF 43/48; threshold not yet calibrated, TF-IDF stays default)
 - [x] Stemming from scratch, measured separately (top-source 43→46/48 TF-IDF, 44→46/48 BM25; refusal unchanged, stays opt-in)
 - [x] Hybrid retrieval (RRF over TF-IDF + BM25), measured separately: top-source 44/48 plain, 47/48 with stemming — best ranking on this set — but refusal 0/12, because rank-based RRF scores cannot carry a refusal threshold; stays opt-in until refusal uses separate evidence calibrated on held-out questions
-- [ ] Fix refusal at corpus scale: minimum matched-term/coverage rule plus a threshold calibrated on held-out questions (the 60-question set shows 2/12 refusals at 0.08)
+- [ ] Fix refusal at corpus scale: minimum matched-term rule measured on the dev set 2026-12-31 (N=2: 49/60, refusals 2→9/12, no answerable passes lost; N=3: 50/60, refusals 12/12, answerable passes 40→38) but **not adopted** — calibrate/confirm on held-out questions first, coverage-fraction variant still unmeasured
 - [ ] Final score on fresh questions never used for tuning
 
 ## What I learned
@@ -312,3 +361,4 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - That stemming fixes word-form mismatches ("chunking" vs "chunks") and measurably improves ranking, but creates matches for near-miss questions too, so refusal does not improve — a fix for one failure bucket is not a fix for another
 - That hybrid fusion fixes ranking, not refusal: RRF over TF-IDF + BM25 (with stemming) ranked the right document first for 47/48 answerable questions, the best measured here, yet refused 0/12 unanswerable ones — because a rank-based score gives a one-stray-word match the same maximum 2/61 as a strong match, so refusal needs evidence the fused score throws away
 - That sorting failures by cause changes the fix order: 10 of 18 misses were refusal failures and 5 of those matched exactly one stray word, so the threshold/score-scale problem mattered more than ranking — and that BM25's summed per-term scores separate single-word matches (~2–3) from real multi-term matches (≥5.53) in a way cosine similarity cannot, while still not separating near-miss questions
+- That counting distinct matched terms is refusal evidence cosine throws away: on the dev set every answerable question's top chunk matched ≥2 terms while 9 of 12 unanswerable ones matched exactly 1, so an N=2 rule would lift refusals 2/12 → 9/12 with no answerable passes lost — and that a dev-set win like that is exactly what must not be adopted until held-out questions confirm it
