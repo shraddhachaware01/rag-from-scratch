@@ -1,0 +1,13 @@
+# Home Gardening Notes
+
+Tomatoes need full sun for at least six hours a day and deep watering at the base of the plant, not on the leaves, because wet leaves invite fungal disease. A thick layer of mulch around tomato plants keeps soil moisture steady and stops soil splashing onto lower leaves during rain. Indeterminate tomato varieties keep growing and need a tall stake or cage for support, while determinate varieties stop at a bushy height and ripen most fruit at once.
+
+Compost needs a balance of green material such as kitchen scraps and grass clippings, which add nitrogen, and brown material such as dry leaves and cardboard, which add carbon. A compost pile that smells like ammonia has too much green material, so mix in more brown material and turn the pile to add air. Finished compost is dark, crumbly, and smells like soil, and it improves soil structure and water retention when dug into beds.
+
+Seedlings started indoors need strong light close above them, otherwise they grow tall, thin, and weak, which gardeners call leggy. Before moving seedlings outdoors permanently, harden them off by exposing them to outdoor conditions for a few hours more each day over about a week, so the sudden sun and wind do not shock them. Most seeds germinate faster in warm soil, and a seed packet lists the soil temperature and planting depth for each crop.
+
+Pruning fruit trees is usually done in late winter while the tree is dormant, removing dead, damaged, and crossing branches so air and light reach the centre of the canopy. Cuts should be made just outside the branch collar, the slightly swollen ring where a branch joins the trunk, because cutting flush into the trunk slows healing. Removing water sprouts, the fast vertical shoots, keeps the tree's energy going into fruiting wood instead.
+
+Drip irrigation delivers water slowly at the roots through small emitters, which wastes less water to evaporation than spraying from above. Watering early in the morning lets leaves dry during the day and reduces disease, while watering at night leaves foliage wet for hours. Sandy soil drains quickly and needs more frequent watering, whereas clay soil holds water longer and can suffocate roots if it stays waterlogged.
+
+Crop rotation means not planting the same family of vegetables in the same bed year after year, because pests and soil diseases that attack that family build up in the soil. Legumes such as beans and peas fix nitrogen in the soil through bacteria in their root nodules, so following a heavy feeder like corn with legumes helps restore fertility. Companion planting pairs plants that help each other, for example marigolds near tomatoes are said to discourage some nematodes in the soil.
