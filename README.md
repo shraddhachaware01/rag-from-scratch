@@ -1,8 +1,47 @@
 # RAG from Scratch
 
-A retrieval-augmented generation (RAG) system built from scratch — no LangChain, no vector-database magic. Chunking, TF-IDF embeddings, cosine-similarity retrieval, and grounded answering are implemented by hand so every step can be explained in an interview. A dense-vector retriever is implemented alongside TF-IDF and benchmarked against it on a fixed 60-question eval set (see "Retriever comparison" below — TF-IDF currently wins, and the README says why). The eval set was deliberately made harder on 2026-12-26 (more and longer documents, paraphrased questions, topical near-miss questions that must be refused), and the score dropped from a perfect 30/30 to 42/60; the Evals section explains what that exposed.
+Ask questions over your own document and get answers **only from that
+document**, with citations and the matched words highlighted — or an
+honest refusal when the evidence is weak. Chunking, TF-IDF retrieval,
+cosine similarity, BM25, stemming, hybrid rank fusion, and the refusal
+rules are all implemented by hand: no LangChain, no vector database,
+no LLM generating answers. The point is that every step can be
+explained and every claim below is measured.
 
-**Stack:** Python · FastAPI · React.js · Vite
+**Stack:** Python · FastAPI · React.js · Vite · 68 tests
+
+![RAG from Scratch UI: cited answer with matched words highlighted](docs/screenshot.png)
+
+## Results (measured, counts not percentages)
+
+| Question set | Passed | Answerable | Correct refusals |
+| --- | --- | --- | --- |
+| Dev set, 60 questions (used for tuning) | 49/60 | 40/48 | 9/12 |
+| Fresh set, 24 questions (never used for tuning) | 23/24 | 17/18 | 6/6 |
+| Locked set, 30 questions, new document (judged the refusal rule once) | 26/30 | 15/15 | 11/15 |
+
+The refusal rule — answer only if the top chunk clears the score
+threshold **and** matches at least 2 distinct question words — was
+chosen on the dev set, frozen in writing, then judged once on the
+locked set before adoption: refusals 6/15 → 11/15 with answerable
+passes unchanged at 15/15. See `evals/LOCKED_TEST.md`. The 4 locked
+false answers that remain are published there, not tuned away.
+Fresh-set numbers above are the current production engine reported
+after adoption; the fresh set played no part in choosing the rule.
+
+## Honest limits
+
+- **Extractive, not generative:** answers are sentences picked from
+  the document, never written by an LLM. They can still be irrelevant
+  if retrieval picks the wrong chunk.
+- **Keyword matching, not meaning:** TF-IDF matches words, so
+  synonyms ("leave" vs "vacation") can miss. The hashed dense
+  retriever is not semantic either; real embeddings are unverified.
+- **Small corpus:** sample documents are ~3,576 words / 27 chunks.
+  Scores on larger real documents will differ.
+- **Stateless demo:** your document is sent with each question and
+  never stored; documents are capped at 50,000 characters, .txt/.md
+  upload only (no PDF yet).
 
 ## How it works
 
@@ -60,7 +99,7 @@ The image (`backend/Dockerfile`, Python 3.12 slim, non-root user, healthcheck on
 cd backend && python3 -m unittest discover -s tests -v
 ```
 
-59 tests covering chunking, answering/refusal, the `/ask` input limits (question at most 1,000 characters, `top_k` 1–10, default 4; out-of-range requests are rejected with 422 before retrieval), the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, the matched-term refusal evidence (distinct-term counting, stopwords never counting, the N boundary, and the combined rule on a synthetic engine), stemming (word forms meeting, lookalike words untouched, opt-in indexes), hybrid RRF (agreement beats a single list's favourite, weights, opt-in stemming, and a pinned test that a one-stray-word match scores the same 2/61 as a strong match), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
+68 tests covering chunking, answering/refusal, the `/ask` input limits (question at most 1,000 characters, `top_k` 1–10, default 4; out-of-range requests are rejected with 422 before retrieval), the eval scorer, BM25 (saturation, length normalisation, engine integration), the failure-cause classifier, the matched-term refusal evidence (distinct-term counting, stopwords never counting, the N boundary, and the combined rule on a synthetic engine), stemming (word forms meeting, lookalike words untouched, opt-in indexes), hybrid RRF (agreement beats a single list's favourite, weights, opt-in stemming, and a pinned test that a one-stray-word match scores the same 2/61 as a strong match), the hashed dense index, the OpenAI index (fake embedding function, offline), and the retriever benchmark. GitHub Actions (`.github/workflows/ci.yml`) runs these tests plus the eval scripts on every push and pull request; the eval scripts print measured numbers and fail CI only if they crash — the unit tests are the pass/fail gate.
 
 ## Evals
 
@@ -162,7 +201,7 @@ time** and re-measure — BM25 first (below), then stemming, then a hybrid
 — and judge the final configuration on fresh questions it was never
 tuned on, not on this set.
 
-## Refusal evidence: a minimum matched-term rule (measured, not adopted)
+## Refusal evidence: a minimum matched-term rule (measured, then adopted after a locked test)
 
 Cosine similarity normalises away *how many* distinct query terms
 matched, which is why one stray word can clear the 0.08 threshold.
@@ -201,14 +240,14 @@ questions whose top chunk matches only 2 terms, two of which were
 passing, so answerable passes fall 40 → 38. The extra point of
 headline score (50 vs 49) is bought with answerable questions.
 
-**Not adopted.** These numbers are dev-set only, and choosing N = 2
-or 3 because it wins on the same 60 questions used to judge it would
-be overfitting — the same trap as the threshold sweep above. Default
-behaviour is unchanged (TF-IDF, threshold 0.08, no matched-term rule).
-The next step is to calibrate/confirm a rule on held-out questions
-that played no part in picking N, then judge it there; a coverage
-fraction (matched ÷ query terms) is the other variant worth measuring
-the same way.
+**Adopted after a locked test (1 Jan 2027).** These dev numbers alone
+would have been overfitting, so N = 2 was frozen in writing and judged
+once on a new locked set (15 answerable + 15 unanswerable questions
+over a new gardening document, committed before running): correct
+refusals 6/15 → 11/15, answerable passed 15/15 both ways, false
+refusals 0/15. That met the pre-written adoption criteria, so N = 2 is
+now the default in `RagEngine`, with a refusal reason shown in the UI.
+Full protocol and the 4 remaining false answers: `evals/LOCKED_TEST.md`.
 
 ## Retriever comparison: TF-IDF vs BM25 vs hybrid vs dense
 
@@ -347,8 +386,10 @@ So the conclusion is not "dense retrieval is worse" — it is "dense vectors wit
 - [x] BM25 retriever from scratch, benchmarked one-change-at-a-time (top-source 44/48 vs TF-IDF 43/48; threshold not yet calibrated, TF-IDF stays default)
 - [x] Stemming from scratch, measured separately (top-source 43→46/48 TF-IDF, 44→46/48 BM25; refusal unchanged, stays opt-in)
 - [x] Hybrid retrieval (RRF over TF-IDF + BM25), measured separately: top-source 44/48 plain, 47/48 with stemming — best ranking on this set — but refusal 0/12, because rank-based RRF scores cannot carry a refusal threshold; stays opt-in until refusal uses separate evidence calibrated on held-out questions
-- [ ] Fix refusal at corpus scale: minimum matched-term rule measured on the dev set 2026-12-31 (N=2: 49/60, refusals 2→9/12, no answerable passes lost; N=3: 50/60, refusals 12/12, answerable passes 40→38) but **not adopted** — calibrate/confirm on held-out questions first, coverage-fraction variant still unmeasured
-- [ ] Final score on fresh questions never used for tuning
+- [x] Fix refusal at corpus scale: matched-term rule N=2 measured on dev set, frozen, judged once on locked set (refusals 6/15→11/15, answerable 15/15), adopted 2027-01-01
+- [x] Stateless /ask (document + question together, no cross-visitor leakage), size limits, env-based CORS/API URL
+- [x] UI: sample button, matched-word highlighting, refusal reason, loading/error states, .txt/.md upload
+- [x] Final score on fresh questions never used for tuning (23/24 with adopted rule)
 
 ## What I learned
 
