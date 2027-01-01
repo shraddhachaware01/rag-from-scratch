@@ -34,3 +34,9 @@ jobs:
 
       - name: Analyse eval failures by cause
         run: python evals/failure_analysis.py
+
+      - name: Measure matched-term refusal evidence (dev set, not adopted)
+        run: python evals/refusal_evidence.py
+
+      - name: Locked test set (frozen N=2 rule, regression check)
+        run: python evals/run_locked.py
