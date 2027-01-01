@@ -1,7 +1,7 @@
 """FastAPI service for the RAG-from-scratch project."""
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .rag import RagEngine
 
@@ -19,8 +19,12 @@ class DocumentIn(BaseModel):
 
 
 class AskIn(BaseModel):
-    question: str
-    top_k: int = 4
+    # Input limits: a question is a short query, and top_k only needs to
+    # cover a handful of chunks. Out-of-range values get FastAPI's 422
+    # instead of reaching retrieval (where a negative/huge top_k would
+    # silently slice oddly). Defaults and retrieval behaviour are unchanged.
+    question: str = Field(max_length=1000)
+    top_k: int = Field(default=4, ge=1, le=10)
 
 
 @app.get("/health")
