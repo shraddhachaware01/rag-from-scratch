@@ -1,0 +1,13 @@
+# Render blueprint: free-tier backend. No card, no secrets needed.
+services:
+  - type: web
+    name: rag-from-scratch-backend
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: CORS_ORIGINS
+        value: http://localhost:5173
