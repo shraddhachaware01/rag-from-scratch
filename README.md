@@ -11,6 +11,9 @@ explained and every claim below is measured.
 
 **Stack:** Python · FastAPI · React.js · Vite · 68 tests
 
+**Live demo:** https://rag-from-scratch-gamma.vercel.app (free tier, first load may take ~1 minute to wake)
+
+
 ![RAG from Scratch UI: cited answer with matched words highlighted](docs/screenshot.png)
 
 ## Results (measured, counts not percentages)
