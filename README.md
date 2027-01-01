@@ -1,4 +1,5 @@
 # RAG from Scratch
+![CI](https://github.com/shraddhachaware01/rag-from-scratch/actions/workflows/ci.yml/badge.svg)
 
 Ask questions over your own document and get answers **only from that
 document**, with citations and the matched words highlighted — or an
