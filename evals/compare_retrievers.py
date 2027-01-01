@@ -73,7 +73,7 @@ HYBRID_SWEEP_THRESHOLDS = (0.0, 0.016, 0.025, 0.032, 0.033)
 
 
 def build_engine(index, min_score: float, sample_dir: Path) -> RagEngine:
-    engine = RagEngine(index=index, min_score=min_score)
+    engine = RagEngine(index=index, min_score=min_score, min_matched_terms=0)  # pure retriever comparison
     for path in sorted(sample_dir.glob("*.md")):
         engine.add_document(path.name, path.read_text(encoding="utf-8"))
     return engine

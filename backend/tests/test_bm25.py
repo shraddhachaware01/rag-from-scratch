@@ -87,11 +87,12 @@ class TestFailureAnalysis(unittest.TestCase):
                          report["questions"])
         self.assertEqual(sum(report["by_cause"].values()),
                          len(report["failures"]))
-        # Measured on 2026-12-27 for the default TF-IDF engine: refusal
-        # is the biggest bucket (10 of 18), not retrieval ranking.
+        # 2026-12-27 threshold-only: refusal failures 10 of 18. After
+        # adopting the matched-term rule (locked test, 2027-01-01):
+        # off-topic refusal failures 0, near-miss 3.
         self.assertEqual(report["by_cause"], {
-            "refusal_off_topic": 5,
-            "refusal_near_miss": 5,
+            "refusal_off_topic": 0,
+            "refusal_near_miss": 3,
             "wrong_document": 5,
             "right_document_weak_answer": 3,
         })

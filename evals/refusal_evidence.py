@@ -148,9 +148,11 @@ def main() -> int:
     questions = json.loads(
         (ROOT / "evals" / "questions.json").read_text(encoding="utf-8"))
     engine = build_engine(ROOT / "data" / "sample")
+    engine.min_matched_terms = 0  # reproduce dev measurement; rule now adopted in app
     print("Minimum matched-term refusal rule, dev set only "
           "(evals/questions.json, 60 questions); TF-IDF threshold "
-          f"{engine.min_score} unchanged, rule NOT adopted.")
+          f"{engine.min_score} unchanged. Measured before adoption; "
+          "N=2 was later adopted after the locked test (evals/LOCKED_TEST.md).")
     print("Matched-term counts in the top chunk, by answerability:")
     for key, counts in matched_count_distribution(engine, questions).items():
         print(f"  {key}: {counts}")

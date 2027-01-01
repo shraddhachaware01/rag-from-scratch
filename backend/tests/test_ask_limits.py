@@ -48,7 +48,8 @@ class TestAskLimits(unittest.TestCase):
         # The module-level engine starts empty, so a valid question is a
         # clean refusal rather than an error: limits did not break /ask.
         result = ask(AskIn(question="What is a closure?", top_k=10))
-        self.assertEqual(result, {"answer": REFUSAL, "sources": []})
+        self.assertEqual(result["answer"], REFUSAL)
+        self.assertEqual(result["sources"], [])
 
 
 if __name__ == "__main__":
